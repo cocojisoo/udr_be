@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>보안 예제 - API 테스트</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+    h1 {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+      font-size: 2.5em;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+      gap: 20px;
+      margin-bottom: 30px;
+    }
+    .card {
+      background: white;
+      border-radius: 10px;
+      padding: 25px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      transition: transform 0.3s ease;
+    }
+    .card:hover {
+      transform: translateY(-5px);
+    }
+    .card h2 {
+      color: #667eea;
+      margin-bottom: 15px;
+      font-size: 1.5em;
+      border-bottom: 2px solid #667eea;
+      padding-bottom: 10px;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      color: #333;
+      font-weight: 500;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 5px;
+      font-size: 1em;
+      font-family: inherit;
+    }
+    input:focus, textarea:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    button {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 10px 20px;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.2s ease;
+    }
+    button:hover {
+      transform: scale(1.02);
+    }
+    button:active {
+      transform: scale(0.98);
+    }
+    .response {
+      background: #f5f5f5;
+      border-left: 4px solid #667eea;
+      padding: 15px;
+      margin-top: 15px;
+      border-radius: 5px;
+      max-height: 300px;
+      overflow-y: auto;
+      font-size: 0.9em;
+      font-family: 'Courier New', monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .response.error {
+      border-left-color: #e74c3c;
+      background: #fadbd8;
+    }
+    .response.success {
+      border-left-color: #27ae60;
+      background: #d5f4e6;
+    }
+    .info {
+      background: #ecf0f1;
+      border-left: 4px solid #3498db;
+      padding: 15px;
+      margin-bottom: 15px;
+      border-radius: 5px;
+      font-size: 0.95em;
+      color: #2c3e50;
+    }
+    .status {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 3px;
+      font-weight: bold;
+      margin-top: 10px;
+      font-size: 0.9em;
+    }
+    .status.pending {
+      background: #f39c12;
+      color: white;
+    }
+    .status.success {
+      background: #27ae60;
+      color: white;
+    }
+    .status.error {
+      background: #e74c3c;
+      color: white;
+    }
+    .token-storage {
+      background: #fff3cd;
+      border-left: 4px solid #ffc107;
+      padding: 15px;
+      margin-bottom: 20px;
+      border-radius: 5px;
+      font-size: 0.9em;
+    }
+    .token-storage p {
+      margin-bottom: 10px;
+    }
+    .token-display {
+      background: white;
+      padding: 10px;
+      border-radius: 3px;
+      word-break: break-all;
+      font-family: 'Courier New', monospace;
+      font-size: 0.85em;
+      max-height: 100px;
+      overflow-y: auto;
+    }
+    button.clear {
+      background: #e74c3c;
+      margin-top: 10px;
+      width: 100%;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🔐 보안 예제 API 테스트</h1>
+
+    <div class="token-storage">
+      <p><strong>💾 저장된 토큰:</strong></p>
+      <div id="tokenDisplay" class="token-display">토큰이 없습니다</div>
+      <button class="clear" onclick="clearToken()">토큰 초기화</button>
+    </div>
+
+    <div class="grid">
+      <!-- 회원가입 -->
+      <div class="card">
+        <h2>📝 회원가입</h2>
+        <div class="info">NoSQL Injection + CSRF 방지</div>
+        <form onsubmit="handleRegister(event)">
+          <div class="form-group">
+            <label>사용자명:</label>
+            <input type="text" id="regUsername" placeholder="3글자 이상" required>
+          </div>
+          <div class="form-group">
+            <label>이메일:</label>
+            <input type="email" id="regEmail" placeholder="example@test.com" required>
+          </div>
+          <div class="form-group">
+            <label>비밀번호:</label>
+            <input type="password" id="regPassword" placeholder="6글자 이상" required>
+          </div>
+          <div class="form-group">
+            <label>비밀번호 확인:</label>
+            <input type="password" id="regConfirmPassword" placeholder="비밀번호 재입력" required>
+          </div>
+          <button type="submit">회원가입</button>
+          <div id="regResponse"></div>
+        </form>
+      </div>
+
+      <!-- 로그인 -->
+      <div class="card">
+        <h2>🔑 로그인</h2>
+        <div class="info">CSRF 방지 + JWT 토큰 발급</div>
+        <form onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label>사용자명:</label>
+            <input type="text" id="loginUsername" placeholder="사용자명" required>
+          </div>
+          <div class="form-group">
+            <label>비밀번호:</label>
+            <input type="password" id="loginPassword" placeholder="비밀번호" required>
+          </div>
+          <button type="submit">로그인</button>
+          <div id="loginResponse"></div>
+        </form>
+      </div>
+
+      <!-- CSRF 토큰 가져오기 -->
+      <div class="card">
+        <h2>🛡️ CSRF 토큰</h2>
+        <div class="info">POST/PUT/DELETE 요청에 필요</div>
+        <p style="margin-bottom: 15px; color: #666;">GET 요청하여 CSRF 토큰을 받습니다.</p>
+        <button onclick="getCsrfToken()">CSRF 토큰 받기</button>
+        <div id="csrfResponse"></div>
+      </div>
+
+      <!-- 프로필 조회 (BOLA 방지) -->
+      <div class="card">
+        <h2>👤 프로필 조회</h2>
+        <div class="info">BOLA 방지: 자신의 계정만 조회 가능</div>
+        <div class="form-group">
+          <label>사용자 ID:</label>
+          <input type="text" id="userId" placeholder="MongoDB ObjectId">
+        </div>
+        <button onclick="getProfile()">프로필 조회</button>
+        <div id="profileResponse"></div>
+      </div>
+
+      <!-- 프로필 수정 (BFLA 방지) -->
+      <div class="card">
+        <h2>✏️ 프로필 수정</h2>
+        <div class="info">BFLA 방지: role 필드 변경 불가</div>
+        <div class="form-group">
+          <label>사용자 ID:</label>
+          <input type="text" id="updateUserId" placeholder="MongoDB ObjectId">
+        </div>
+        <div class="form-group">
+          <label>새로운 사용자명 (선택):</label>
+          <input type="text" id="newUsername" placeholder="사용자명">
+        </div>
+        <div class="form-group">
+          <label>새로운 이메일 (선택):</label>
+          <input type="email" id="newEmail" placeholder="이메일">
+        </div>
+        <button onclick="updateProfile()">프로필 수정</button>
+        <div id="updateResponse"></div>
+      </div>
+
+      <!-- 사용자 삭제 (BOLA 방지) -->
+      <div class="card">
+        <h2>🗑️ 사용자 삭제</h2>
+        <div class="info">BOLA 방지: 자신의 계정만 삭제 가능</div>
+        <div class="form-group">
+          <label>사용자 ID:</label>
+          <input type="text" id="deleteUserId" placeholder="MongoDB ObjectId">
+        </div>
+        <button onclick="deleteUser()" style="background: #e74c3c;">사용자 삭제</button>
+        <div id="deleteResponse"></div>
+      </div>
+
+      <!-- 모든 사용자 조회 (BFLA 방지) -->
+      <div class="card">
+        <h2>📊 모든 사용자 조회</h2>
+        <div class="info">BFLA 방지: Admin 역할만 가능</div>
+        <button onclick="getAllUsers()">모든 사용자 조회</button>
+        <div id="allUsersResponse"></div>
+      </div>
+
+      <!-- 테스트 URL 목록 -->
+      <div class="card">
+        <h2>📋 API 엔드포인트</h2>
+        <div class="info">
+          <strong>회원가입:</strong><br>
+          POST /api/auth/register<br><br>
+          <strong>로그인:</strong><br>
+          POST /api/auth/login<br><br>
+          <strong>프로필 조회:</strong><br>
+          GET /api/auth/users/:id<br><br>
+          <strong>프로필 수정:</strong><br>
+          PUT /api/auth/users/:id<br><br>
+          <strong>사용자 삭제:</strong><br>
+          DELETE /api/auth/users/:id<br><br>
+          <strong>모든 사용자 조회:</strong><br>
+          GET /api/auth/users
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:3000';
+    let authToken = localStorage.getItem('authToken') || null;
+    let csrfToken = localStorage.getItem('csrfToken') || null;
+
+    // 토큰 업데이트 표시
+    function updateTokenDisplay() {
+      const display = document.getElementById('tokenDisplay');
+      if (authToken) {
+        display.textContent = authToken;
+      } else {
+        display.textContent = '토큰이 없습니다';
+      }
+    }
+
+    function clearToken() {
+      authToken = null;
+      csrfToken = null;
+      localStorage.removeItem('authToken');
+      localStorage.removeItem('csrfToken');
+      updateTokenDisplay();
+      alert('토큰이 초기화되었습니다');
+    }
+
+    function showResponse(elementId, data, isError = false) {
+      const element = document.getElementById(elementId);
+      const responseDiv = element.querySelector('.response') || document.createElement('div');
+      responseDiv.className = `response ${isError ? 'error' : 'success'}`;
+      responseDiv.textContent = JSON.stringify(data, null, 2);
+      if (!element.querySelector('.response')) {
+        element.appendChild(responseDiv);
+      }
+    }
+
+    async function getCsrfToken() {
+      try {
+        const response = await fetch(`${API_URL}/csrf-token`);
+        const data = await response.json();
+        csrfToken = data.csrfToken;
+        localStorage.setItem('csrfToken', csrfToken);
+        showResponse('csrfResponse', data);
+      } catch (error) {
+        showResponse('csrfResponse', { error: error.message }, true);
+      }
+    }
+
+    async function handleRegister(event) {
+      event.preventDefault();
+      try {
+        // CSRF 토큰이 없으면 먼저 받기
+        if (!csrfToken) {
+          await getCsrfToken();
+        }
+
+        const response = await fetch(`${API_URL}/api/auth/register`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken,
+          },
+          body: JSON.stringify({
+            username: document.getElementById('regUsername').value,
+            email: document.getElementById('regEmail').value,
+            password: document.getElementById('regPassword').value,
+            confirmPassword: document.getElementById('regConfirmPassword').value,
+          }),
+        });
+        const data = await response.json();
+        showResponse('regResponse', data, !response.ok);
+      } catch (error) {
+        showResponse('regResponse', { error: error.message }, true);
+      }
+    }
+
+    async function handleLogin(event) {
+      event.preventDefault();
+      try {
+        // CSRF 토큰이 없으면 먼저 받기
+        if (!csrfToken) {
+          await getCsrfToken();
+        }
+
+        const response = await fetch(`${API_URL}/api/auth/login`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRF-Token': csrfToken,
+          },
+          body: JSON.stringify({
+            username: document.getElementById('loginUsername').value,
+            password: document.getElementById('loginPassword').value,
+          }),
+        });
+        const data = await response.json();
+        if (response.ok && data.token) {
+          authToken = data.token;
+          localStorage.setItem('authToken', authToken);
+          updateTokenDisplay();
+        }
+        showResponse('loginResponse', data, !response.ok);
+      } catch (error) {
+        showResponse('loginResponse', { error: error.message }, true);
+      }
+    }
+
+    async function getProfile() {
+      try {
+        if (!authToken) {
+          showResponse('profileResponse', { error: 'Login first' }, true);
+          return;
+        }
+        const userId = document.getElementById('userId').value;
+        const response = await fetch(`${API_URL}/api/auth/users/${userId}`, {
+          headers: {
+            'Authorization': `Bearer ${authToken}`,
+          },
+        });
+        const data = await response.json();
+        showResponse('profileResponse', data, !response.ok);
+      } catch (error) {
+        showResponse('profileResponse', { error: error.message }, true);
+      }
+    }
+
+    async function updateProfile() {
+      try {
+        if (!authToken) {
+          showResponse('updateResponse', { error: 'Login first' }, true);
+          return;
+        }
+        if (!csrfToken) {
+          await getCsrfToken();
+        }
+
+        const userId = document.getElementById('updateUserId').value;
+        const body = {};
+        const newUsername = document.getElementById('newUsername').value;
+        const newEmail = document.getElementById('newEmail').value;
+        if (newUsername) body.username = newUsername;
+        if (newEmail) body.email = newEmail;
+
+        const response = await fetch(`${API_URL}/api/auth/users/${userId}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${authToken}`,
+            'X-CSRF-Token': csrfToken,
+          },
+          body: JSON.stringify(body),
+        });
+        const data = await response.json();
+        showResponse('updateResponse', data, !response.ok);
+      } catch (error) {
+        showResponse('updateResponse', { error: error.message }, true);
+      }
+    }
+
+    async function deleteUser() {
+      try {
+        if (!authToken) {
+          showResponse('deleteResponse', { error: 'Login first' }, true);
+          return;
+        }
+        if (!csrfToken) {
+          await getCsrfToken();
+        }
+
+        if (!confirm('Are you sure you want to delete this user?')) return;
+
+        const userId = document.getElementById('deleteUserId').value;
+        const response = await fetch(`${API_URL}/api/auth/users/${userId}`, {
+          method: 'DELETE',
+          headers: {
+            'Authorization': `Bearer ${authToken}`,
+            'X-CSRF-Token': csrfToken,
+          },
+        });
+        const data = await response.json();
+        showResponse('deleteResponse', data, !response.ok);
+      } catch (error) {
+        showResponse('deleteResponse', { error: error.message }, true);
+      }
+    }
+
+    async function getAllUsers() {
+      try {
+        if (!authToken) {
+          showResponse('allUsersResponse', { error: 'Login first' }, true);
+          return;
+        }
+        const response = await fetch(`${API_URL}/api/auth/users`, {
+          headers: {
+            'Authorization': `Bearer ${authToken}`,
+          },
+        });
+        const data = await response.json();
+        showResponse('allUsersResponse', data, !response.ok);
+      } catch (error) {
+        showResponse('allUsersResponse', { error: error.message }, true);
+      }
+    }
+
+    // 초기 로드
+    updateTokenDisplay();
+  </script>
+</body>
+</html>
